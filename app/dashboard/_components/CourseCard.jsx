@@ -88,7 +88,7 @@ function CourseCard({ course, refreshData, displayUser = false }) {
           <div className="relative h-[200px] w-full rounded-xl overflow-hidden shadow-inner bg-black">
             {isHovered ? (
               <video
-                src="https://cdn.pixabay.com/video/2021/08/04/83863-585324025_tiny.mp4"
+                src="https://assets.mixkit.co/videos/preview/mixkit-abstract-laser-lights-background-loop-41851-large.mp4"
                 autoPlay
                 loop
                 muted

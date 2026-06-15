@@ -6,12 +6,13 @@ import { usePathname } from 'next/navigation'
 import { FaHome, FaHistory, FaPowerOff } from "react-icons/fa";
 import { BsStack } from "react-icons/bs";
 import { IoShieldCheckmark } from "react-icons/io5";
-import { UserButton } from "@clerk/nextjs";
+import { UserButton, useClerk } from "@clerk/nextjs";
 import { Progress } from "../../../components/progress"
 import UserCourseListContext from '../../_context/UserCourseListContext';
 import { cn } from '../../../lib/utils';
 
 function Sidebar({ closeSidebar }) {
+    const { signOut } = useClerk();
     const { UserCourseList, setUserCourseList } = useContext(UserCourseListContext)
     const pathname = usePathname();
     const [mounted, setMounted] = useState(false);
@@ -74,7 +75,18 @@ function Sidebar({ closeSidebar }) {
                     const isActive = pathname === item.path;
                     return (
                         <li key={item.id}>
-                            <Link href={item.path} onClick={() => closeSidebar && closeSidebar()}>
+                            <Link 
+                                href={item.path} 
+                                onClick={async (e) => {
+                                    if (item.title === "Logout") {
+                                        e.preventDefault();
+                                        await signOut();
+                                        window.location.href = "/";
+                                    } else if (closeSidebar) {
+                                        closeSidebar();
+                                    }
+                                }}
+                            >
                                 <div className={cn(
                                     "flex items-center gap-4 cursor-pointer rounded-2xl p-3.5 transition-all duration-500 card-hover",
                                     isActive
