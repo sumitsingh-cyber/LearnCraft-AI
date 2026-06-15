@@ -10,13 +10,13 @@ const outfit = Outfit({
 });
 
 export const metadata = {
-  title: 'Rverse AI - Generate. Learn. Master.',
+  title: 'LearnCraft AI - Generate. Learn. Master.',
   description: 'Build AI-curated full courses from a single prompt. Get video lessons, transcriptions, study notes, and MCQs — all generated in seconds.',
   manifest: '/manifest.json',
   appleWebApp: {
     capable: true,
     statusBarStyle: 'default',
-    title: 'Rverse AI',
+    title: 'LearnCraft AI',
   },
 };
 

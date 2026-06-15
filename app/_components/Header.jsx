@@ -15,7 +15,7 @@ function Header() {
   return (
     <div className="flex justify-between items-center p-5 shadow-sm border-b border-white/10 glass sticky top-0 z-50">
       <Link href="/">
-        <h1 className="text-xl md:text-2xl font-bold gradient-text cursor-pointer">Rverse AI</h1>
+        <h1 className="text-xl md:text-2xl font-bold gradient-text cursor-pointer">LearnCraft AI</h1>
       </Link>
       <div className='flex gap-4 items-center'>
         {mounted && (

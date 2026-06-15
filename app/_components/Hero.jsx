@@ -89,7 +89,7 @@ function Hero() {
         {/* Main headline */}
         <h1 className="text-5xl sm:text-7xl md:text-8xl font-black tracking-tight mb-5 leading-none slide-up"
           style={{ animationDelay: '0.1s' }}>
-          <span className="gradient-text block">Rverse AI</span>
+          <span className="gradient-text block">LearnCraft AI</span>
           <span className="block text-white/80 text-2xl sm:text-4xl md:text-5xl mt-3 font-bold">
             Generate. Learn. Master.
           </span>

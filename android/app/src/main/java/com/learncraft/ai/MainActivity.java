@@ -1,4 +1,4 @@
-package com.rverse.aicourse;
+package com.learncraft.ai;
 
 import com.getcapacitor.BridgeActivity;
 

@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { YoutubeTranscript } from 'youtube-transcript';
-import Groq from "groq-sdk";
+import { callGroqWithRetry } from '../../../../lib/groq';
 
 export async function POST(req) {
   try {
@@ -23,12 +23,7 @@ export async function POST(req) {
     // Limit transcript length to avoid token limits on Groq
     const limitedTranscript = transcriptText.substring(0, 15000);
 
-    // 2. Initialize Groq SDK (Best free API for Llama-3)
-    const groq = new Groq({
-      apiKey: process.env.NEXT_PUBLIC_GROQ_API_KEY || process.env.GROQ_API_KEY
-    });
-
-    // 3. Generate Notes and MCQs via Groq Llama 3 API
+    // 2. Generate Notes and MCQs via Groq Llama 3 API
     const prompt = `
       You are an expert educator. Based on the following video transcription, please generate:
       1. Comprehensive Notes summarizing the key concepts.
@@ -40,9 +35,9 @@ export async function POST(req) {
       "${limitedTranscript}"
     `;
 
-    const chatCompletion = await groq.chat.completions.create({
+    const chatCompletion = await callGroqWithRetry({
       messages: [{ role: "user", content: prompt }],
-      model: "llama3-8b-8192", // Fast and highly accurate free model
+      model: "llama-3.1-8b-instant", // Fast and highly accurate free model with high rate limits
       temperature: 0.7,
     });
 

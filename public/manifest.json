@@ -1,6 +1,6 @@
 {
-  "name": "Rverse AI — AI Course Generator",
-  "short_name": "Rverse AI",
+  "name": "LearnCraft AI — AI Course Generator",
+  "short_name": "LearnCraft AI",
   "description": "Build AI-curated full courses from a single prompt. Get video lessons, transcriptions, study notes, and MCQs — all generated in seconds.",
   "start_url": "/dashboard",
   "display": "standalone",

@@ -1,9 +1,9 @@
 {
-  "appId": "com.rverse.aicourse",
-  "appName": "Rverse AI",
+  "appId": "com.learncraft.ai",
+  "appName": "LearnCraft AI",
   "webDir": "public",
   "server": {
-    "url": "https://rverse-ai-course-generator.vercel.app",
+    "url": "https://learncraft-ai.vercel.app",
     "cleartext": false
   }
 }

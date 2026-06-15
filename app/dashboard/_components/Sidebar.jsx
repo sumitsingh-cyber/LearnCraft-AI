@@ -58,7 +58,7 @@ function Sidebar({ closeSidebar }) {
             {/* Logo */}
             <div className="flex justify-between items-center p-6 border-b border-white/10 relative overflow-hidden">
                 <div className="absolute inset-0 bg-gradient-to-r from-purple-600/10 to-pink-600/10 blur-xl"></div>
-                <h1 className="text-3xl font-black gradient-text relative z-10 drop-shadow-md">Rverse</h1>
+                <h1 className="text-2xl font-black gradient-text relative z-10 drop-shadow-md">LearnCraft AI</h1>
                 {/* Mobile Close Button */}
                 <button
                     className="md:hidden text-gray-400 hover:text-white transition-colors z-10 bg-white/5 p-2 rounded-full"
