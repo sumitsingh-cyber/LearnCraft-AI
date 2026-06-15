@@ -66,8 +66,8 @@ export default function FinishPage() {
   if (!course) return <p>No course found.</p>;
 
   const opts = {
-    height: "360",
-    width: "640",
+    height: "100%",
+    width: "100%",
     playerVars: { autoplay: 0 },
   };
 
@@ -139,11 +139,12 @@ export default function FinishPage() {
               {/* Main chapter video */}
               {/* FIXED: videoId is at the top level chapter object, not nested in JSON content */}
               {chapter.videoId ? (
-                <div className="flex justify-center mb-6">
-                  <div className="border border-gray-300 rounded">
+                <div className="flex justify-center mb-6 w-full">
+                  <div className="relative w-full aspect-video max-w-2xl rounded-2xl overflow-hidden shadow-lg border border-gray-200">
                     <YouTube
                       videoId={chapter.videoId}
                       opts={opts}
+                      className="absolute inset-0 w-full h-full"
                       onError={(error) => {
                         console.warn(`YouTube Warning (Main Chapter ${idx}):`, error);
                         console.log(`Failed VideoId for chapter ${chapter.id}:`, chapter.videoId);
@@ -176,11 +177,12 @@ export default function FinishPage() {
 
                   {/* Subchapter/Detail video */}
                   {item.videoId ? (
-                    <div className="flex justify-center mt-3">
-                      <div className="border border-gray-300 rounded">
+                    <div className="flex justify-center mt-3 w-full">
+                      <div className="relative w-full aspect-video max-w-xl rounded-xl overflow-hidden shadow-md border border-gray-200">
                         <YouTube
                           videoId={item.videoId}
                           opts={opts}
+                          className="absolute inset-0 w-full h-full"
                           onError={(error) => {
                             console.warn(`YouTube Warning (Sub ${idx}-${i}):`, error);
                             // console.log("Failed VideoId:", item.videoId);
