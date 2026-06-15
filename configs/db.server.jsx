@@ -3,10 +3,10 @@ import { neon } from "@neondatabase/serverless";
 import { drizzle } from "drizzle-orm/neon-http";
 import { CourseList, Chapters } from "./schema";
 
-let dbUrl = process.env.NEXT_PUBLIC_DATABASE_URL;
+let dbUrl = process.env.NEXT_PUBLIC_DATABASE_URL || process.env.DATABASE_URL;
 
 if (!dbUrl) {
-  console.error("❌ DATABASE_URL is missing in environment variables");
+  console.error("❌ DATABASE_URL or NEXT_PUBLIC_DATABASE_URL is missing in environment variables");
   throw new Error("DATABASE_URL not set");
 }
 

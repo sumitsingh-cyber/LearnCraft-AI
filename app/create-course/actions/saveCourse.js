@@ -3,6 +3,16 @@
 
 import { insertCourse } from "../../../configs/db.server";
 import { v4 as uuidv4 } from "uuid";
+import { generateCourseLayout } from "../../../lib/groq";
+
+export async function generateCourseLayoutAction(prompt) {
+  try {
+    return await generateCourseLayout(prompt);
+  } catch (err) {
+    console.error("generateCourseLayoutAction error:", err);
+    throw err;
+  }
+}
 
 export async function createCourseRecord(courseLayout, userCourseInput, userInfo) {
   try {

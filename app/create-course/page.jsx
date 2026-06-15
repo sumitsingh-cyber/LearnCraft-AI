@@ -9,8 +9,7 @@ import SelectOptions from "./_components/SelectOptions"
 import UserInputContext from "../_context/UserInputContext"
 import LoadingDialog from "./_components/LoadingDialog"
 import { useUser } from "@clerk/nextjs"
-import { generateCourseLayout } from "../../lib/groq"
-import { createCourseRecord } from "./actions/saveCourse"
+import { createCourseRecord, generateCourseLayoutAction } from "./actions/saveCourse"
 import { useRouter } from "next/navigation"
 import { IoEllipsisVerticalOutline } from "react-icons/io5"
 function CreateCoursePage() {
@@ -63,7 +62,7 @@ function CreateCoursePage() {
     const FINAL_PROMPT = BASIC_PROMPT + USER_INPUT_PROMPT
 
     try {
-      const generatedText = await generateCourseLayout(FINAL_PROMPT)
+      const generatedText = await generateCourseLayoutAction(FINAL_PROMPT)
       if (!generatedText) {
         throw new Error("No content generated");
       }

@@ -7,13 +7,13 @@ export const getVideos = async (query) => {
     console.log("🔍 DEBUG: Searching YouTube for:", query);
 
     // Check if API key exists
-    let apiKey = process.env.NEXT_PUBLIC_YOUTUBE_API_KEY;
+    let apiKey = process.env.NEXT_PUBLIC_YOUTUBE_API_KEY || process.env.YOUTUBE_API_KEY;
     if (apiKey) {
       apiKey = apiKey.replace(/^["']|["']$/g, '');
     }
 
     if (!apiKey) {
-      console.error("❌ NEXT_PUBLIC_YOUTUBE_API_KEY not found in environment variables");
+      console.error("❌ NEXT_PUBLIC_YOUTUBE_API_KEY or YOUTUBE_API_KEY not found in environment variables");
       return [];
     }
 
