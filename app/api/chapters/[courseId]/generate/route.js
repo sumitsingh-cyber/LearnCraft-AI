@@ -52,7 +52,8 @@ export async function POST(req, { params }) {
           videoId = videos[0].id.videoId;
           console.log(`✅ DEBUG: Video found for ${chapterTitle}: ${videoId}`);
         } else {
-          console.warn(`⚠️ DEBUG: No video found for ${chapterTitle}`);
+          console.warn(`⚠️ DEBUG: No video found for ${chapterTitle}, using fallback video`);
+          videoId = "zOjov-2OZ0E"; // Default fallback YouTube video ID
         }
 
       } catch (e) {

@@ -94,9 +94,11 @@ function CourseBasicInfo({ course, refreshData }) {
             </h2>
           </div>
 
-          <Link href={`/course/${course.courseId}/start`} className="block mt-8">
-            <Button className="w-full md:w-auto px-10 py-6 text-lg shadow-2xl shadow-purple-500/20">Start Course</Button>
-          </Link>
+          {course?.publish && (
+            <Link href={`/course/${course.courseId}/start`} className="block mt-8">
+              <Button className="w-full md:w-auto px-10 py-6 text-lg shadow-2xl shadow-purple-500/20">Start Course</Button>
+            </Link>
+          )}
         </div>
 
         <div className="relative group">
