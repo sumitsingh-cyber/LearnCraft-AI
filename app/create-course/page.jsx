@@ -62,7 +62,11 @@ function CreateCoursePage() {
     const FINAL_PROMPT = BASIC_PROMPT + USER_INPUT_PROMPT
 
     try {
-      const generatedText = await generateCourseLayoutAction(FINAL_PROMPT)
+      const generation = await generateCourseLayoutAction(FINAL_PROMPT)
+      if (!generation?.ok) {
+        throw new Error(generation?.error || "Course generation failed.")
+      }
+      const generatedText = generation.content
       if (!generatedText) {
         throw new Error("No content generated");
       }
@@ -76,19 +80,24 @@ function CreateCoursePage() {
         throw new Error("Invalid AI response format");
       }
 
-      const newCourse = await createCourseRecord(courseLayout, userCourseInput, userInfo)
+      const saveResult = await createCourseRecord(courseLayout, userCourseInput, userInfo)
 
-      if (newCourse?.courseId) {
-        router.replace(`/create-course/${newCourse.courseId}`)
+      if (!saveResult?.ok) {
+        throw new Error(saveResult?.error || "Failed to save the generated course.")
+      }
+
+      if (saveResult.course?.courseId) {
+        router.replace(`/create-course/${saveResult.course.courseId}`)
       } else {
-        console.error("Course ID missing from DB insert:", newCourse)
+        console.error("Course ID missing from DB insert:", saveResult)
+        throw new Error("The course was saved without a course ID. Check the database response.")
       }
 
       // ... (existing code)
 
     } catch (err) {
       console.error("Error generating course:", err)
-      setError("Error generating course. Please try again, or check the console for details.")
+      setError(err?.message || "Course generation failed. Please try again.")
     } finally {
       setLoading(false)
     }

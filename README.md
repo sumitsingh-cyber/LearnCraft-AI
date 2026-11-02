@@ -12,7 +12,7 @@ Visit the live platform here: **[https://learncraft-ai.vercel.app](https://learn
 ## ✨ Features
 * **AI Course Builder**: Instantly generates structural curriculum, chapters, and topics based on your category, level, and duration preferences.
 * **Smart Video Integration**: Searches and integrates related educational video resources for every single chapter.
-* **Auto-Fallback Engine**: Employs an intelligent API handler with retry backoffs and automatic fallback models (`llama-3.1-8b-instant`) to prevent API rate-limits.
+* **Auto-Fallback Engine**: Retries transient Groq API errors and falls back between supported GPT-OSS models.
 * **Interactive Quizzes**: Generates test questions for every chapter so users can assess their understanding.
 * **Mobile Ready**: Built-in Capacitor configuration to package as native iOS and Android apps.
 
@@ -21,7 +21,7 @@ Visit the live platform here: **[https://learncraft-ai.vercel.app](https://learn
 ## 🛠️ Tech Stack
 * **Framework**: Next.js 15 (React 19)
 * **Styling**: Tailwind CSS v4
-* **AI Engine**: Groq SDK (`llama-3.3-70b-versatile` & `llama-3.1-8b-instant` fallback)
+* **AI Engine**: Groq SDK (`openai/gpt-oss-120b` with `openai/gpt-oss-20b` fallback)
 * **Database**: Neon Serverless PostgreSQL with Drizzle ORM
 * **Authentication**: Clerk Auth
 * **Media Storage**: Cloudinary API (for course banners)
@@ -50,8 +50,8 @@ NEXT_PUBLIC_CLERK_SIGN_UP_URL=/sign-up
 # Neon Database Connection
 NEXT_PUBLIC_DATABASE_URL=your_postgresql_database_url
 
-# Groq API Key
-NEXT_PUBLIC_GROQ_API_KEY=your_groq_api_key
+# Server-only Groq API key
+GROQ_API_KEY=your_groq_api_key
 
 # YouTube API Key
 NEXT_PUBLIC_YOUTUBE_API_KEY=your_google_youtube_api_key

@@ -23,7 +23,7 @@ export async function POST(req) {
     // Limit transcript length to avoid token limits on Groq
     const limitedTranscript = transcriptText.substring(0, 15000);
 
-    // 2. Generate Notes and MCQs via Groq Llama 3 API
+    // 2. Generate Notes and MCQs using the currently supported Groq model.
     const prompt = `
       You are an expert educator. Based on the following video transcription, please generate:
       1. Comprehensive Notes summarizing the key concepts.
@@ -37,7 +37,7 @@ export async function POST(req) {
 
     const chatCompletion = await callGroqWithRetry({
       messages: [{ role: "user", content: prompt }],
-      model: "llama-3.1-8b-instant", // Fast and highly accurate free model with high rate limits
+      model: "openai/gpt-oss-20b",
       temperature: 0.7,
     });
 
