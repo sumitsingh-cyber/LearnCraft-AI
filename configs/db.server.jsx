@@ -1,49 +1,52 @@
+import "server-only";
 import { neon } from "@neondatabase/serverless";
-// Force rebuild
 import { drizzle } from "drizzle-orm/neon-http";
 import { CourseList, Chapters } from "./schema";
 
-let dbUrl = process.env.NEXT_PUBLIC_DATABASE_URL || process.env.DATABASE_URL;
+let dbInstance = null;
 
-if (!dbUrl) {
-  console.error("❌ DATABASE_URL or NEXT_PUBLIC_DATABASE_URL is missing in environment variables");
-  throw new Error("DATABASE_URL not set");
+export function getDb() {
+  if (dbInstance) return dbInstance;
+
+  let dbUrl = process.env.DATABASE_URL || process.env.NEXT_PUBLIC_DATABASE_URL;
+  if (!dbUrl) {
+    throw new Error("DATABASE_URL is not set in environment variables");
+  }
+
+  dbUrl = dbUrl.replace(/^["']|["']$/g, "");
+  const sql = neon(dbUrl);
+  dbInstance = drizzle(sql);
+  return dbInstance;
 }
 
-// Strip potential literal quotes if pasted incorrectly into Vercel/env
-dbUrl = dbUrl.replace(/^["']|["']$/g, '');
-
-console.log("🔍 DB: Initializing with URL (masked):", dbUrl.substring(0, 20) + "...");
-
-const sql = neon(dbUrl);
-export const db = drizzle(sql);
+// Lazy proxy so Next.js build-time page data collection never crashes when env vars are absent
+export const db = new Proxy(
+  {},
+  {
+    get(_target, prop) {
+      const instance = getDb();
+      const value = instance[prop];
+      return typeof value === "function" ? value.bind(instance) : value;
+    },
+  }
+);
 
 // Insert course with fallback banner
 export async function insertCourse(values) {
-  try {
-    if (!values.courseBanner) {
-      values.courseBanner =
-        'https://images.unsplash.com/photo-1529070538774-1843cb3265df?auto=format&fit=crop&w=1200&q=80';
-    }
-
-    const [course] = await db.insert(CourseList).values(values).returning();
-    return course;
-  } catch (error) {
-    console.error("InsertCourse error:", error);
-    throw error;
+  if (!values.courseBanner) {
+    values.courseBanner =
+      "https://images.unsplash.com/photo-1529070538774-1843cb3265df?auto=format&fit=crop&w=1200&q=80";
   }
+
+  const [course] = await getDb().insert(CourseList).values(values).returning();
+  return course;
 }
 
 // Insert chapter
 export async function insertChapter(courseId, chapterData) {
-  try {
-    const [chapter] = await db
-      .insert(Chapters)
-      .values({ courseId, ...chapterData })
-      .returning();
-    return chapter;
-  } catch (error) {
-    console.error("InsertChapter error:", error);
-    throw error;
-  }
+  const [chapter] = await getDb()
+    .insert(Chapters)
+    .values({ courseId, ...chapterData })
+    .returning();
+  return chapter;
 }

@@ -1,88 +1,172 @@
 import { db } from "../../../../../configs/db.server";
 import { Chapters, CourseList } from "../../../../../configs/schema";
-import { NextResponse } from "next/server";
 import { getVideos } from "../../../../../configs/service";
-import { generateChapterContent } from "../../../../../lib/groq";
-import { eq } from "drizzle-orm";
+import { generateChapterContent, safeParseJson } from "../../../../../lib/groq";
+import { requireAuthenticatedUser, getAuthorizedCourse } from "../../../../../lib/auth";
+import { checkRateLimit } from "../../../../../lib/rate-limit";
+import { ingestCourseChunks } from "../../../../../lib/rag";
+import { validateCourseId } from "../../../../../lib/validation";
+import { apiError, apiSuccess } from "../../../../../lib/api-response";
+import { and, eq } from "drizzle-orm";
 
 export async function POST(req, { params }) {
   try {
     const { courseId } = await params;
-
-    // Fetch course layout from DB
-    const course = await db.select().from(CourseList).where(eq(CourseList.courseId, courseId));
-
-    if (!course?.length) {
-      return NextResponse.json({ error: "Course not found" }, { status: 404 });
+    if (!validateCourseId(courseId)) {
+      return apiError("Invalid course ID", 400);
     }
 
-    const courseData = JSON.parse(course[0].courseOutput);
+    const user = await requireAuthenticatedUser();
+    const rate = checkRateLimit(user.userId, "chapter-generate", 10, 60_000);
+    if (!rate.allowed) {
+      return apiError(
+        `Rate limit reached. Please wait ${rate.retryAfterSeconds}s before regenerating.`,
+        429
+      );
+    }
 
-    // Clear existing chapters
-    await db.delete(Chapters).where(eq(Chapters.courseId, courseId));
+    const { course, isOwner, status, error } = await getAuthorizedCourse(courseId, user);
+    if (error || !course) return apiError(error || "Course not found", status);
+    if (!isOwner) return apiError("Only the course owner can generate chapters", 403);
 
+    const body = await req.json().catch(() => ({}));
+    const targetChapterIndex =
+      body?.chapterIndex !== undefined && body?.chapterIndex !== null
+        ? parseInt(body.chapterIndex, 10)
+        : null;
+
+    const courseData = safeParseJson(course.courseOutput, {}) || {};
     const chapters = courseData.chapters || courseData.Chapters || [];
+    if (!chapters.length) {
+      return apiError("Course outline has no chapters to generate", 400);
+    }
 
-    // Process each chapter with explicit index for deterministic ordering
-    for (let i = 0; i < chapters.length; i++) {
+    const indicesToGenerate =
+      targetChapterIndex !== null && targetChapterIndex >= 0 && targetChapterIndex < chapters.length
+        ? [targetChapterIndex]
+        : chapters.map((_, idx) => idx);
+
+    if (targetChapterIndex === null) {
+      await db.delete(Chapters).where(eq(Chapters.courseId, courseId));
+    } else {
+      await db
+        .delete(Chapters)
+        .where(and(eq(Chapters.courseId, courseId), eq(Chapters.chapterIndex, targetChapterIndex)));
+    }
+
+    const includeVideo = course.includeVideo !== "No";
+    const generatedRecords = [];
+
+    for (const i of indicesToGenerate) {
       const chapter = chapters[i];
-      const chapterTitle = chapter.chapterName || chapter.ChapterName || chapter.name || "AI Chapter";
-      console.log(`🚀 DEBUG: Generating full content for chapter ${i}: ${chapterTitle}`);
+      const chapterTitle =
+        chapter.chapterName || chapter.ChapterName || chapter.name || `Chapter ${i + 1}`;
 
       let videoId = null;
       let detailedContent = {};
 
       try {
-        // 1. Generate Detailed AI Content (Text/Code)
-        console.log(`🔍 DEBUG: Generation started for ${chapterTitle}`);
-        const aiResponse = await generateChapterContent(chapterTitle);
-        try {
-          detailedContent = JSON.parse(aiResponse);
-          console.log(`✅ DEBUG: AI Content generated for ${chapterTitle}`);
-        } catch (pErr) {
-          console.error(`❌ JSON Parse failed for ${chapterTitle}:`, pErr);
-          console.log("Raw AI Response:", aiResponse);
-        }
-
-        // 2. Get Video from YouTube
-        const query = (chapter.chapterName || chapter.chapterTitle || chapter.name) + " " + (courseData.category || "");
-        console.log(`🔍 DEBUG: YouTube Search query: "${query}"`);
-        const videos = await getVideos(query);
-        if (videos && videos.length > 0) {
-          videoId = videos[0].id.videoId;
-          console.log(`✅ DEBUG: Video found for ${chapterTitle}: ${videoId}`);
-        } else {
-          console.warn(`⚠️ DEBUG: No video found for ${chapterTitle}, using fallback video`);
-          videoId = "zOjov-2OZ0E"; // Default fallback YouTube video ID
-        }
-
+        const aiResponse = await generateChapterContent(chapterTitle, {
+          courseTitle: courseData.courseTitle || course.name,
+          level: course.level,
+          about: chapter.about,
+        });
+        detailedContent = safeParseJson(aiResponse, {}) || {};
       } catch (e) {
-        console.error(`❌ Internal generation error for ${chapterTitle}:`, e);
+        console.error(`Chapter generation error for ${chapterTitle}:`, e?.message);
+        detailedContent = {
+          chapterName: chapterTitle,
+          about: chapter.about || "",
+          fields: [
+            {
+              fieldName: "Lesson Overview",
+              description:
+                chapter.about ||
+                "Content generation encountered a temporary issue. Use Regenerate Lesson to retry.",
+              codeExample: "",
+            },
+          ],
+        };
       }
 
-      // Merge layout data with AI-generated detailed content
+      if (includeVideo) {
+        const usedVideoIds = new Set();
+        const pickUniqueVideo = (videos) => {
+          if (!Array.isArray(videos) || videos.length === 0) return null;
+          const unique = videos.find(
+            (v) => v?.id?.videoId && !usedVideoIds.has(v.id.videoId)
+          );
+          const chosen = unique?.id?.videoId || videos[0]?.id?.videoId || null;
+          if (chosen) usedVideoIds.add(chosen);
+          return chosen;
+        };
+
+        try {
+          const query = `${chapterTitle} ${courseData.category || course.category || ""}`.trim();
+          const videos = await getVideos(query);
+          videoId = pickUniqueVideo(videos) || "zOjov-2OZ0E";
+        } catch (ytErr) {
+          console.warn(`YouTube fetch failed for ${chapterTitle}:`, ytErr?.message);
+          videoId = "zOjov-2OZ0E";
+        }
+
+        // Fetch a dedicated YouTube video for each topic/field in the chapter
+        if (Array.isArray(detailedContent?.fields) && detailedContent.fields.length > 0) {
+          await Promise.all(
+            detailedContent.fields.map(async (field) => {
+              const topicName = field?.fieldName || field?.name || "";
+              if (!topicName) return;
+              try {
+                const topicQuery = `${topicName} ${course.name || ""} ${courseData.category || course.category || ""}`.trim();
+                const topicVideos = await getVideos(topicQuery);
+                const topicVideoId = pickUniqueVideo(topicVideos) || videoId;
+                field.videoId = topicVideoId;
+              } catch {
+                field.videoId = videoId;
+              }
+            })
+          );
+        }
+      }
+
       const mergedContent = {
-        ...chapter,      // original layout info (title, about, duration)
-        ...detailedContent // detailed content (fields, etc.)
+        ...chapter,
+        ...detailedContent,
       };
 
-      // Save chapter to DB with explicit order index
-      await db.insert(Chapters).values({
-        courseId: courseId,
-        content: JSON.stringify(mergedContent),
-        videoId: videoId,
-        userName: course[0].userName,
-        chapterIndex: i
-      });
+      const [inserted] = await db
+        .insert(Chapters)
+        .values({
+          courseId,
+          content: mergedContent,
+          videoId,
+          userName: course.userName || user.fullName || "Learner",
+          chapterIndex: i,
+        })
+        .returning();
+
+      generatedRecords.push(inserted);
     }
 
+    // Re-ingest all chapters for Course-Grounded RAG
+    const allChapters = await db
+      .select()
+      .from(Chapters)
+      .where(eq(Chapters.courseId, courseId));
+    await ingestCourseChunks(courseId, allChapters);
 
-    // Mark course as published
-    await db.update(CourseList).set({ publish: true }).where(eq(CourseList.courseId, courseId));
+    await db
+      .update(CourseList)
+      .set({ publish: true, updatedAt: new Date() })
+      .where(eq(CourseList.courseId, courseId));
 
-    return NextResponse.json({ result: "Full content generated successfully" });
+    return apiSuccess({
+      result: "Full content generated successfully",
+      chaptersGenerated: generatedRecords.length,
+    });
   } catch (e) {
-    console.error("🏁 Generation Route Error:", e);
-    return NextResponse.json({ error: e.message }, { status: 500 });
+    if (e?.status === 401) return apiError("Authentication required", 401);
+    console.error("Generation Route Error:", e);
+    return apiError(e?.message || "Failed to generate course chapters", 500);
   }
 }

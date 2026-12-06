@@ -1,89 +1,121 @@
 "use client";
 
-import React from 'react';
-import { IoCheckmarkCircleOutline, IoRocketOutline, IoDiamondOutline } from 'react-icons/io5';
+import React, { useState } from "react";
+import { CheckCircle2, Rocket, Shield, Sparkles } from "lucide-react";
+import { Button } from "../../../components/button";
+import { useToast } from "../../../components/Toast";
 
 export default function UpgradePage() {
+  const { toast } = useToast();
+  const [selectedPlan, setSelectedPlan] = useState("Starter");
+
   const plans = [
     {
       name: "Starter",
       price: "Free",
-      icon: <IoCheckmarkCircleOutline className="text-4xl text-slate-400" />,
+      icon: Sparkles,
       features: [
-        "Generate up to 5 courses",
-        "Standard AI Video Transcription",
-        "Basic Study Notes",
-        "Community Support"
+        "Generate up to 5 AI courses",
+        "AI Personal Tutor & RAG citations",
+        "Adaptive chapter quizzes & flashcards",
+        "Video Intelligence transcript analysis",
       ],
       button: "Current Plan",
-      gradient: "from-slate-600 to-slate-500",
-      active: true
+      active: true,
     },
     {
       name: "Pro",
       price: "$19/mo",
-      icon: <IoRocketOutline className="text-4xl text-indigo-400" />,
+      icon: Rocket,
       features: [
-        "Generate up to 50 courses",
-        "High-Speed AI Transcriptions",
-        "Advanced Study Notes & MCQs",
-        "Export to PDF/Notion",
-        "Priority Support"
+        "Generate up to 50 AI courses",
+        "Priority Groq model throughput",
+        "Unlimited study notes & flashcard decks",
+        "Detailed weak-topic analytics",
+        "Priority support",
       ],
-      button: "Upgrade to Pro",
-      gradient: "from-indigo-600 to-blue-600",
-      active: false
+      button: "Request Pro Access",
+      active: false,
+      highlighted: true,
     },
     {
-      name: "Enterprise",
+      name: "Team",
       price: "$49/mo",
-      icon: <IoDiamondOutline className="text-4xl text-emerald-400" />,
+      icon: Shield,
       features: [
-        "Unlimited Course Generations",
-        "Real-Time Video Intelligence",
-        "Full API Access",
-        "Custom Branding",
-        "1-on-1 Dedicated Support"
+        "Unlimited course generations",
+        "Shared team curricula & analytics",
+        "Custom learning goals & tracks",
+        "Dedicated onboarding support",
       ],
-      button: "Contact Sales",
-      gradient: "from-emerald-600 to-teal-600",
-      active: false
-    }
+      button: "Contact Team Sales",
+      active: false,
+    },
   ];
 
+  const handlePlanAction = (planName) => {
+    setSelectedPlan(planName);
+    toast({
+      title: `${planName} plan inquiry noted`,
+      description:
+        "Billing checkout is not enabled in this workspace; you currently have full access to all AI learning features.",
+      variant: "info",
+    });
+  };
+
   return (
-    <div className="p-8 max-w-6xl mx-auto float-3d perspective-1000">
-      <div className="text-center mb-12">
-        <h1 className="text-5xl font-black gradient-text mb-4">Level Up Your Learning</h1>
-        <p className="text-gray-400 text-lg">Unlock unlimited course generation, high-accuracy AI video transcription, and advanced quizzes.</p>
+    <div className="max-w-5xl mx-auto space-y-10">
+      <div className="text-center max-w-2xl mx-auto">
+        <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight">
+          Plans Built for <span className="gradient-text">Continuous Mastery</span>
+        </h1>
+        <p className="text-muted-foreground mt-2 text-sm sm:text-base">
+          Start free with full AI Tutor, Adaptive Quizzes, and Video Intelligence.
+        </p>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-        {plans.map((plan, idx) => (
-          <div key={idx} className={`glass p-8 rounded-3xl relative overflow-hidden card-hover border ${plan.active ? 'border-purple-500/50' : 'border-white/10'}`}>
-            <div className={`absolute top-0 left-0 w-full h-1.5 bg-gradient-to-r ${plan.gradient}`}></div>
-            <div className="mb-6">{plan.icon}</div>
-            <h2 className="text-3xl font-black text-white mb-2">{plan.name}</h2>
-            <h3 className="text-4xl font-bold text-gray-200 mb-8">{plan.price}</h3>
-            
-            <ul className="space-y-4 mb-10">
-              {plan.features.map((feature, i) => (
-                <li key={i} className="flex items-center text-gray-400">
-                  <IoCheckmarkCircleOutline className="text-green-400 mr-3 text-xl" />
-                  {feature}
-                </li>
-              ))}
-            </ul>
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        {plans.map((plan) => {
+          const Icon = plan.icon;
+          const isSelected = selectedPlan === plan.name;
+          return (
+            <div
+              key={plan.name}
+              className={`glass rounded-3xl p-7 flex flex-col justify-between relative ${
+                plan.highlighted ? "border-indigo-500 shadow-lg shadow-indigo-500/15" : ""
+              }`}
+            >
+              <div>
+                <div className="w-10 h-10 rounded-xl bg-indigo-500/10 text-indigo-500 flex items-center justify-center mb-4">
+                  <Icon className="w-5 h-5" />
+                </div>
+                <h2 className="text-2xl font-bold">{plan.name}</h2>
+                <p className="text-3xl font-extrabold mt-2 mb-6">{plan.price}</p>
+                <ul className="space-y-3 mb-8">
+                  {plan.features.map((f, i) => (
+                    <li key={i} className="flex items-start gap-2.5 text-sm text-muted-foreground">
+                      <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                      <span>{f}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
 
-            <button className={`w-full py-4 rounded-xl font-bold transition-all shadow-lg ${
-              plan.active 
-                ? 'bg-white/5 text-gray-300 cursor-not-allowed'
-                : `bg-gradient-to-r ${plan.gradient} text-white hover:scale-105`
-            }`}>
-              {plan.button}
-            </button>
-          </div>
-        ))}
+              <Button
+                disabled={plan.active}
+                variant={plan.active ? "outline" : "default"}
+                onClick={() => handlePlanAction(plan.name)}
+                className={
+                  !plan.active
+                    ? "w-full bg-gradient-to-r from-indigo-600 to-violet-600 text-white"
+                    : "w-full"
+                }
+              >
+                {isSelected && !plan.active ? "Requested" : plan.button}
+              </Button>
+            </div>
+          );
+        })}
       </div>
     </div>
   );

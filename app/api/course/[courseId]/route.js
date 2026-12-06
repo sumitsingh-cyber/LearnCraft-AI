@@ -1,78 +1,135 @@
-import { NextResponse } from "next/server";
-// Rebuild trigger
 import { db } from "../../../../configs/db.server";
-import { CourseList } from "../../../../configs/schema";
+import {
+  CourseList,
+  Chapters,
+  CourseChunks,
+  UserProgress,
+  TutorConversations,
+  StudyArtifacts,
+} from "../../../../configs/schema";
 import { eq } from "drizzle-orm";
+import {
+  getAuthenticatedUser,
+  getAuthorizedCourse,
+  requireAuthenticatedUser,
+} from "../../../../lib/auth";
+import { validateCourseId, validateCourseUpdatePayload } from "../../../../lib/validation";
+import { apiError, apiSuccess } from "../../../../lib/api-response";
 
 export async function GET(req, { params }) {
   try {
-    // Await params before destructuring
     const { courseId } = await params;
-    console.log("Fetching courseId:", courseId);
-
-    const course = await db
-      .select()
-      .from(CourseList)
-      .where(eq(CourseList.courseId, courseId));
-
-    if (!course || course.length === 0) {
-      return NextResponse.json({ error: "Course not found" }, { status: 404 });
+    if (!validateCourseId(courseId)) {
+      return apiError("Invalid course ID", 400);
     }
 
-    return NextResponse.json(course[0]);
+    const user = await getAuthenticatedUser();
+    const { course, isOwner, status, error } = await getAuthorizedCourse(courseId, user, {
+      allowPublished: true,
+    });
+
+    if (error || !course) {
+      return apiError(error || "Course not found", status);
+    }
+
+    return apiSuccess({ ...course, isOwner });
   } catch (err) {
-    console.error("Get course error:", err);
-    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+    console.error("Get course error:", err?.message);
+    return apiError("Internal Server Error", 500);
   }
 }
 
 export async function PUT(req, { params }) {
   try {
-    // Await params before destructuring
     const { courseId } = await params;
+    if (!validateCourseId(courseId)) {
+      return apiError("Invalid course ID", 400);
+    }
+
+    const user = await requireAuthenticatedUser();
+    const { course, isOwner, status, error } = await getAuthorizedCourse(courseId, user);
+
+    if (error || !course) {
+      return apiError(error || "Course not found", status);
+    }
+    if (!isOwner) {
+      return apiError("Only the course owner can edit this course", 403);
+    }
+
     const body = await req.json();
-
-    if (!body.courseOutput) {
-      return NextResponse.json({ error: "Missing courseOutput" }, { status: 400 });
+    const validation = validateCourseUpdatePayload(body);
+    if (!validation.ok) {
+      return apiError(validation.error, 400);
     }
 
-    const result = await db
+    const { courseOutput } = validation.data;
+    const updatedFields = {
+      courseOutput: JSON.stringify(courseOutput),
+      updatedAt: new Date(),
+    };
+
+    if (courseOutput.courseTitle) {
+      updatedFields.name = String(courseOutput.courseTitle).slice(0, 200);
+    }
+    if (courseOutput.imageUrl) {
+      updatedFields.courseBanner = String(courseOutput.imageUrl).slice(0, 500);
+    }
+    if (Array.isArray(courseOutput.chapters)) {
+      updatedFields.noOfChapters = String(courseOutput.chapters.length);
+    }
+
+    const [updated] = await db
       .update(CourseList)
-      .set({ courseOutput: JSON.stringify(body.courseOutput) })
+      .set(updatedFields)
       .where(eq(CourseList.courseId, courseId))
-      .returning({ courseId: CourseList.courseId });
+      .returning();
 
-    if (!result || result.length === 0) {
-      return NextResponse.json({ error: "Course not found" }, { status: 404 });
-    }
-
-    return NextResponse.json({ message: "Course updated successfully", updated: result[0] });
+    return apiSuccess({ message: "Course updated successfully", updated });
   } catch (err) {
-    console.error("Update course error:", err);
-    return NextResponse.json({ error: "Failed to update course" }, { status: 500 });
+    if (err?.status === 401) return apiError("Authentication required", 401);
+    console.error("Update course error:", err?.message);
+    return apiError("Failed to update course", 500);
   }
 }
 
 export async function DELETE(req, { params }) {
   try {
-    // Await params before destructuring
     const { courseId } = await params;
+    if (!validateCourseId(courseId)) {
+      return apiError("Invalid course ID", 400);
+    }
 
-    const result = await db
+    const user = await requireAuthenticatedUser();
+    const { course, isOwner, status, error } = await getAuthorizedCourse(courseId, user);
+
+    if (error || !course) {
+      return apiError(error || "Course not found", status);
+    }
+    if (!isOwner) {
+      return apiError("Only the course owner can delete this course", 403);
+    }
+
+    // Clean up dependent records safely
+    await db.delete(Chapters).where(eq(Chapters.courseId, courseId));
+    await Promise.allSettled([
+      db.delete(CourseChunks).where(eq(CourseChunks.courseId, courseId)),
+      db.delete(UserProgress).where(eq(UserProgress.courseId, courseId)),
+      db.delete(TutorConversations).where(eq(TutorConversations.courseId, courseId)),
+      db.delete(StudyArtifacts).where(eq(StudyArtifacts.courseId, courseId)),
+    ]);
+
+    const [deleted] = await db
       .delete(CourseList)
       .where(eq(CourseList.courseId, courseId))
       .returning({ courseId: CourseList.courseId });
 
-    if (!result || result.length === 0) {
-      return NextResponse.json({ error: "Course not found" }, { status: 404 });
-    }
-
-    return NextResponse.json({
+    return apiSuccess({
       message: "Course deleted successfully",
-      deletedCourseId: result[0].courseId
+      deletedCourseId: deleted?.courseId || courseId,
     });
   } catch (err) {
-    console.error("Delete course error:", err);
-    return NextResponse.json({ error: "Failed to delete course" }, { status: 500 });
+    if (err?.status === 401) return apiError("Authentication required", 401);
+    console.error("Delete course error:", err?.message);
+    return apiError("Failed to delete course", 500);
   }
 }

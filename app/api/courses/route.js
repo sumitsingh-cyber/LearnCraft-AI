@@ -1,39 +1,91 @@
-import { NextResponse } from "next/server";
 import { db } from "../../../configs/db.server";
-import { CourseList } from "../../../configs/schema";
+import { CourseList, UserProgress } from "../../../configs/schema";
 import { eq, or, desc } from "drizzle-orm";
+import { requireAuthenticatedUser } from "../../../lib/auth";
+import { apiError, apiSuccess } from "../../../lib/api-response";
 
 export async function GET(req) {
-    const userEmail = req.headers.get("x-user-email");
-    const userId = req.headers.get("x-user-id");
+  try {
+    const user = await requireAuthenticatedUser();
+    const { searchParams } = new URL(req.url);
+    const search = (searchParams.get("search") || "").trim().toLowerCase();
+    const category = (searchParams.get("category") || "").trim();
+    const level = (searchParams.get("level") || "").trim();
 
-    try {
-        console.log("🔍 API: Fetching courses for:", { userEmail, userId });
-
-        if (!userEmail && !userId) {
-            console.error("❌ API: Missing user identity headers");
-            return NextResponse.json({ error: "User identity is required" }, { status: 401 });
-        }
-
-        const conditions = [];
-        if (userEmail) {
-            conditions.push(eq(CourseList.createdBy, userEmail));
-            conditions.push(eq(CourseList.userName, userEmail));
-        }
-        if (userId) {
-            conditions.push(eq(CourseList.createdBy, userId));
-        }
-
-        const courses = await db
-            .select()
-            .from(CourseList)
-            .where(or(...conditions))
-            .orderBy(desc(CourseList.id));
-
-        console.log(`✅ API: Found ${courses.length} courses`);
-        return NextResponse.json(courses);
-    } catch (error) {
-        console.error("❌ API Error fetching user courses:", error);
-        return NextResponse.json({ error: "Failed to fetch courses: " + error.message }, { status: 500 });
+    const conditions = [];
+    if (user.email) {
+      conditions.push(eq(CourseList.createdBy, user.email));
+      conditions.push(eq(CourseList.userName, user.email));
     }
+    if (user.userId) {
+      conditions.push(eq(CourseList.createdBy, user.userId));
+    }
+
+    const courses = await db
+      .select()
+      .from(CourseList)
+      .where(or(...conditions))
+      .orderBy(desc(CourseList.id));
+
+    let progressRows = [];
+    try {
+      progressRows = await db
+        .select()
+        .from(UserProgress)
+        .where(eq(UserProgress.userId, user.userId));
+    } catch {
+      // Progress table may not exist before migration
+    }
+
+    const completedByCourse = new Map();
+    for (const row of progressRows) {
+      if (row.completed) {
+        const set = completedByCourse.get(row.courseId) || new Set();
+        set.add(row.chapterIndex);
+        completedByCourse.set(row.courseId, set);
+      }
+    }
+
+    const enriched = courses
+      .filter((c) => {
+        if (search && !c.name.toLowerCase().includes(search) && !c.category.toLowerCase().includes(search)) {
+          return false;
+        }
+        if (category && category !== "All" && c.category.toLowerCase() !== category.toLowerCase()) {
+          return false;
+        }
+        if (level && level !== "All" && c.level.toLowerCase() !== level.toLowerCase()) {
+          return false;
+        }
+        return true;
+      })
+      .map((c) => {
+        let totalChapters = Number(c.noOfChapters) || 0;
+        try {
+          const parsed = JSON.parse(c.courseOutput || "{}");
+          const chCount = (parsed.chapters || parsed.Chapters || []).length;
+          if (chCount > 0) totalChapters = chCount;
+        } catch {
+          // ignore
+        }
+        const completedCount = completedByCourse.get(c.courseId)?.size || 0;
+        const progressPercent =
+          totalChapters > 0 ? Math.min(100, Math.round((completedCount / totalChapters) * 100)) : 0;
+
+        return {
+          ...c,
+          completedChapters: completedCount,
+          totalChapters,
+          progressPercent,
+        };
+      });
+
+    return apiSuccess(enriched);
+  } catch (error) {
+    if (error?.status === 401) {
+      return apiError("Authentication required", 401);
+    }
+    console.error("API Error fetching user courses:", error?.message);
+    return apiError("Failed to fetch courses", 500);
+  }
 }

@@ -10,13 +10,16 @@ import {
   DialogFooter,
   DialogDescription,
 } from "../../../../components/dialog";
-import { FaEdit } from "react-icons/fa";
+import { Pencil } from "lucide-react";
 import { Input } from "../../../../components/input";
 import { Textarea } from "../../../../components/textarea";
 import { Button } from "../../../../components/button";
 import { DialogClose } from "@radix-ui/react-dialog";
+import { useToast } from "../../../../components/Toast";
 
-function EditChapters({ course, index, refreshData }) {
+export default function EditChapters({ course, index, refreshData }) {
+  const { toast } = useToast();
+
   let parsedOutput = {};
   try {
     parsedOutput = course?.courseOutput
@@ -26,45 +29,50 @@ function EditChapters({ course, index, refreshData }) {
     parsedOutput = { chapters: [] };
   }
 
-  const chapter = parsedOutput.chapters[index] || {};
-  const [name, setName] = useState(chapter.chapterName || "");
+  const chapters = parsedOutput.chapters || parsedOutput.Chapters || [];
+  const chapter = chapters[index] || {};
+  const [name, setName] = useState(chapter.chapterName || chapter.ChapterName || "");
   const [about, setAbout] = useState(chapter.about || "");
 
   useEffect(() => {
-    setName(chapter.chapterName || "");
+    setName(chapter.chapterName || chapter.ChapterName || "");
     setAbout(chapter.about || "");
-  }, [course, index, chapter.chapterName, chapter.about]);
+  }, [course, index, chapter.chapterName, chapter.ChapterName, chapter.about]);
 
   const onUpdateHandler = async () => {
     try {
-      const updatedChapters = [...parsedOutput.chapters];
+      const updatedChapters = [...chapters];
       updatedChapters[index] = { ...updatedChapters[index], chapterName: name, about };
 
       const updatedOutput = { ...parsedOutput, chapters: updatedChapters };
 
-      // EditChapters.jsx
-      const res = await fetch(`/api/course/${course.courseId}/update`, {
+      const res = await fetch(`/api/course/${course.courseId}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ courseOutput: updatedOutput }), // ✅ remove extra stringify
+        body: JSON.stringify({ courseOutput: updatedOutput }),
       });
 
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || "Failed to update chapter");
+      }
 
-      if (!res.ok) throw new Error("Failed to update chapter");
-
-      console.log("✅ Chapter updated");
-
+      toast({ title: "Chapter updated", variant: "success" });
       if (refreshData) refreshData();
     } catch (err) {
-      console.error("❌ Update failed:", err);
+      toast({ title: "Update failed", description: err.message, variant: "error" });
     }
   };
 
   return (
     <Dialog>
       <DialogTrigger asChild>
-        <button className="p-2 hover:bg-gray-100 rounded-full">
-          <FaEdit />
+        <button
+          type="button"
+          aria-label={`Edit chapter ${index + 1}`}
+          className="p-2 hover:bg-accent rounded-lg text-muted-foreground hover:text-foreground transition-colors"
+        >
+          <Pencil className="w-4 h-4" />
         </button>
       </DialogTrigger>
 
@@ -72,13 +80,13 @@ function EditChapters({ course, index, refreshData }) {
         <DialogHeader>
           <DialogTitle>Edit Chapter Title & Description</DialogTitle>
           <DialogDescription>
-            Update the details below and click &quot;Update&quot; to save your changes.
+            Update the details below and click Update to save your changes.
           </DialogDescription>
         </DialogHeader>
 
         <div className="mt-3 space-y-3">
           <div>
-            <label>Chapter Title</label>
+            <label className="text-sm font-medium block mb-1">Chapter Title</label>
             <Input
               value={name}
               onChange={(e) => setName(e.target.value)}
@@ -87,9 +95,9 @@ function EditChapters({ course, index, refreshData }) {
           </div>
 
           <div>
-            <label>Chapter Description</label>
+            <label className="text-sm font-medium block mb-1">Chapter Description</label>
             <Textarea
-              className="h-40"
+              className="h-36"
               value={about}
               onChange={(e) => setAbout(e.target.value)}
               placeholder="Enter chapter description"
@@ -106,5 +114,3 @@ function EditChapters({ course, index, refreshData }) {
     </Dialog>
   );
 }
-
-export default EditChapters;
