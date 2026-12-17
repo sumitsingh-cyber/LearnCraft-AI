@@ -27,8 +27,6 @@ export const CourseList = pgTable("course_list", {
   publish: boolean("publish").default(false),
   Duration: varchar("duration").notNull().default("1 Hour"),
   noOfChapters: varchar("noOfChapters").notNull().default("0"),
-  createdAt: timestamp("createdAt").defaultNow(),
-  updatedAt: timestamp("updatedAt").defaultNow(),
 });
 
 // Chapters table — supports multiple videos
@@ -39,7 +37,6 @@ export const Chapters = pgTable("chapters", {
   userName: varchar("userName").notNull(),
   videoId: varchar("videoId").default(null),
   chapterIndex: integer("chapterIndex").default(0),
-  createdAt: timestamp("createdAt").defaultNow(),
 });
 
 // User learning progress per chapter
