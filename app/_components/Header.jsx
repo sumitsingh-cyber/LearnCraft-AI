@@ -1,18 +1,11 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
-import { Button } from "../../components/button";
-import Link from "next/link";
-import {
-  SignedIn,
-  SignedOut,
-  SignInButton,
-  SignUpButton,
-  UserButton,
-} from "@clerk/nextjs";
-import { ThemeToggle } from "../../components/ThemeToggle";
+import React, { useEffect, useState } from 'react'
+import { Button } from '../../components/button'
+import Link from 'next/link'
+import { SignedIn, SignedOut, SignInButton, SignUpButton, UserButton } from '@clerk/nextjs'
 
-export default function Header() {
+function Header() {
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
@@ -20,14 +13,11 @@ export default function Header() {
   }, []);
 
   return (
-    <div className="flex justify-between items-center p-4 sm:p-5 shadow-sm border-b border-white/10 glass sticky top-0 z-50">
+    <div className="flex justify-between items-center p-5 shadow-sm border-b border-white/10 glass sticky top-0 z-50">
       <Link href="/">
-        <h1 className="text-xl md:text-2xl font-black gradient-text cursor-pointer">
-          LearnCraft AI
-        </h1>
+        <h1 className="text-xl md:text-2xl font-bold gradient-text cursor-pointer">LearnCraft AI</h1>
       </Link>
-      <div className="flex gap-3 items-center">
-        <ThemeToggle />
+      <div className='flex gap-4 items-center'>
         {mounted && (
           <>
             <SignedOut>
@@ -35,9 +25,7 @@ export default function Header() {
                 <Button variant="ghost">Sign In</Button>
               </SignInButton>
               <SignUpButton mode="modal">
-                <Button className="bg-gradient-to-r from-purple-600 to-pink-600 text-white">
-                  Sign Up
-                </Button>
+                <Button>Sign Up</Button>
               </SignUpButton>
             </SignedOut>
             <SignedIn>
@@ -50,5 +38,7 @@ export default function Header() {
         )}
       </div>
     </div>
-  );
+  )
 }
+
+export default Header

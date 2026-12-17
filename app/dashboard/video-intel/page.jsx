@@ -1,250 +1,101 @@
 "use client";
 
-import React, { useState } from "react";
-import ReactMarkdown from "react-markdown";
-import { Clock, Download, FileText, Loader2, Sparkles, Tag, Video } from "lucide-react";
-import { Button } from "../../../components/button";
-import { Input } from "../../../components/input";
-import { useToast } from "../../../components/Toast";
-import { downloadNotesAsPdf } from "../../../lib/pdfNotes";
+import React, { useState } from 'react';
+import { IoVideocamOutline, IoDocumentTextOutline, IoListOutline, IoDownloadOutline } from 'react-icons/io5';
+import { downloadNotesAsPdf } from '../../../lib/pdfNotes';
 
 export default function VideoIntelligence() {
-  const { toast } = useToast();
-  const [videoUrl, setVideoUrl] = useState("");
+  const [videoUrl, setVideoUrl] = useState('');
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState(null);
-  const [selectedAnswers, setSelectedAnswers] = useState({});
 
-  const handleGenerate = async (e) => {
-    e?.preventDefault();
-    if (!videoUrl.trim()) return;
+  const handleGenerate = async () => {
+    if (!videoUrl) return;
     setLoading(true);
     setResult(null);
-    setSelectedAnswers({});
-
     try {
-      const response = await fetch("/api/course/video-intel", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ videoUrl }),
+      const response = await fetch('/api/course/video-intel', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ videoUrl })
       });
-
+      
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "Failed to analyze video");
-
+      if (!response.ok) throw new Error(data.error);
+      
       setResult(data);
-      toast({
-        title: "Video analyzed",
-        description: "Summary, study notes, and practice quiz are ready.",
-        variant: "success",
-      });
     } catch (err) {
-      toast({
-        title: "Video Intelligence error",
-        description: err.message,
-        variant: "error",
-      });
+      alert("Error generating Intel: " + err.message + "\n\nMake sure to run: npm install youtube-transcript");
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="max-w-5xl mx-auto space-y-8">
-      <div className="glass p-6 sm:p-8 rounded-3xl">
-        <div className="flex items-center gap-3 mb-2">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center text-white">
-            <Video className="w-5 h-5" />
-          </div>
-          <div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-              Video Intelligence AI
-            </h1>
-            <p className="text-sm text-muted-foreground">
-              Extract real YouTube transcripts into structured study notes, topics, and MCQs.
-            </p>
-          </div>
-        </div>
-
-        <form onSubmit={handleGenerate} className="mt-6 flex flex-col sm:flex-row gap-3">
-          <Input
-            type="text"
-            placeholder="Paste a YouTube URL (e.g., https://www.youtube.com/watch?v=...)"
+    <div className="p-2 sm:p-6 md:p-8 max-w-5xl mx-auto float-3d perspective-1000">
+      <div className="glass p-5 sm:p-8 md:p-10 rounded-3xl card-hover relative overflow-hidden">
+        <div className="absolute top-0 right-0 w-64 h-64 bg-purple-500/20 rounded-full blur-3xl -z-10"></div>
+        <div className="absolute bottom-0 left-0 w-64 h-64 bg-pink-500/20 rounded-full blur-3xl -z-10"></div>
+        
+        <h1 className="text-2xl sm:text-4xl font-black gradient-text mb-3 sm:mb-4 flex items-center gap-3">
+          <IoVideocamOutline className="shrink-0" /> Video Intelligence AI
+        </h1>
+        <p className="text-gray-400 text-sm sm:text-base mb-6 sm:mb-8">Enter a YouTube URL to automatically generate accurate transcription, comprehensive notes, and MCQs.</p>
+        
+        <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 mb-8 sm:mb-10">
+          <input 
+            type="text" 
+            placeholder="Paste YouTube Video URL here..."
+            className="flex-1 p-3.5 sm:p-4 rounded-xl bg-black/40 border border-white/20 text-white focus:outline-none focus:ring-2 focus:ring-purple-500 transition-all backdrop-blur-md text-sm sm:text-base"
             value={videoUrl}
             onChange={(e) => setVideoUrl(e.target.value)}
-            aria-label="YouTube video URL"
-            className="flex-1 h-11"
           />
-          <Button
-            type="submit"
-            disabled={loading || !videoUrl.trim()}
-            className="h-11 px-6 bg-gradient-to-r from-indigo-600 to-violet-600 text-white"
+          <button 
+            onClick={handleGenerate}
+            disabled={loading}
+            className="px-6 sm:px-8 py-3.5 sm:py-4 bg-gradient-to-r from-purple-600 to-pink-600 text-white font-bold rounded-xl hover:shadow-[0_0_20px_rgba(168,85,247,0.6)] transition-all disabled:opacity-50 text-sm sm:text-base shrink-0 cursor-pointer"
           >
-            {loading ? (
-              <>
-                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                Analyzing...
-              </>
-            ) : (
-              <>
-                <Sparkles className="w-4 h-4 mr-2" />
-                Analyze Video
-              </>
-            )}
-          </Button>
-        </form>
-      </div>
+            {loading ? 'Generating Magic...' : 'Generate Notes & MCQs'}
+          </button>
+        </div>
 
-      {result && (
-        <div className="space-y-6">
-          {/* Video Metadata & Summary */}
-          <div className="glass p-6 rounded-2xl space-y-4">
-            {result.metadata?.title && (
-              <div className="border-b border-border pb-4">
-                <h2 className="text-xl font-bold">{result.metadata.title}</h2>
-                <p className="text-xs text-muted-foreground mt-1">
-                  Channel: {result.metadata.channelTitle}
-                </p>
-              </div>
-            )}
-
-            {result.summary && (
-              <div>
-                <h3 className="font-bold text-base mb-2">Executive Summary</h3>
-                <p className="text-sm text-muted-foreground leading-relaxed whitespace-pre-line">
-                  {result.summary}
-                </p>
-              </div>
-            )}
-
-            {result.topics?.length > 0 && (
-              <div className="flex flex-wrap gap-2 pt-2">
-                {result.topics.map((topic, i) => (
-                  <span
-                    key={i}
-                    className="inline-flex items-center gap-1 text-xs font-medium px-3 py-1 rounded-full bg-indigo-500/10 text-indigo-500 dark:text-indigo-300"
-                  >
-                    <Tag className="w-3 h-3" />
-                    {topic}
-                  </span>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* Timestamped Highlights (only when real offsets exist) */}
-          {result.timestamps?.length > 0 && (
-            <div className="glass p-6 rounded-2xl">
-              <h3 className="font-bold text-base mb-4 flex items-center gap-2">
-                <Clock className="w-4 h-4 text-indigo-500" />
-                Key Moments
-              </h3>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                {result.timestamps.map((ts, idx) => (
-                  <div key={idx} className="p-3.5 rounded-xl bg-muted/50 border border-border">
-                    <div className="flex items-center gap-2 mb-1">
-                      <span className="text-xs font-bold px-2 py-0.5 rounded bg-indigo-600 text-white">
-                        {ts.time}
-                      </span>
-                      <span className="font-semibold text-sm">{ts.label}</span>
-                    </div>
-                    <p className="text-xs text-muted-foreground">{ts.insight}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Study Notes */}
-          {result.studyMaterial && (
-            <div className="glass p-6 rounded-2xl">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
-                <h3 className="font-bold text-lg flex items-center gap-2">
-                  <FileText className="w-4 h-4 text-purple-400" />
-                  Structured Study Notes
-                </h3>
-                <Button
-                  type="button"
-                  size="sm"
+        {result && (
+          <div className="space-y-8 animate-fade-in">
+            <div className="glass p-5 sm:p-6 rounded-2xl border-l-4 border-l-purple-500 hover:scale-[1.01] transition-transform">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
+                <h2 className="text-xl sm:text-2xl font-bold flex items-center gap-2 text-purple-400">
+                  <IoDocumentTextOutline /> Generated Notes & MCQs
+                </h2>
+                <button
                   onClick={() =>
                     downloadNotesAsPdf({
-                      title: result.metadata?.title || "Video Intelligence Notes",
+                      title: 'Video Intelligence Notes & MCQs',
                       subtitle: `Source: ${videoUrl}`,
-                      rawText: [result.summary, result.studyMaterial].filter(Boolean).join("\n\n"),
-                      filename: "video-intel-notes.pdf",
+                      rawText: result.studyMaterial,
+                      filename: 'video-intel-notes.pdf',
                     })
                   }
-                  className="bg-gradient-to-r from-purple-600 to-pink-600 text-white"
+                  className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-purple-600 to-pink-600 text-white text-sm font-semibold shadow-md hover:shadow-lg transition-all cursor-pointer shrink-0"
                 >
-                  <Download className="w-4 h-4 mr-1.5" />
-                  Download Notes PDF
-                </Button>
+                  <IoDownloadOutline className="text-lg" /> Download Notes PDF
+                </button>
               </div>
-              <div className="prose prose-sm dark:prose-invert max-w-none leading-relaxed">
-                <ReactMarkdown>{result.studyMaterial}</ReactMarkdown>
+              <div className="prose prose-invert max-w-none text-gray-300 whitespace-pre-wrap text-sm sm:text-base">
+                {result.studyMaterial}
               </div>
             </div>
-          )}
-
-          {/* Video-Based Quiz */}
-          {result.mcqs?.length > 0 && (
-            <div className="glass p-6 rounded-2xl space-y-5">
-              <h3 className="font-bold text-lg">Video Knowledge Check</h3>
-              {result.mcqs.map((q, qIdx) => {
-                const chosen = selectedAnswers[qIdx];
-                return (
-                  <div key={qIdx} className="p-4 rounded-xl bg-muted/40 border border-border space-y-3">
-                    <p className="font-semibold text-sm">
-                      {qIdx + 1}. {q.question}
-                    </p>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      {q.options?.map((opt, oIdx) => {
-                        const isSelected = chosen === opt;
-                        const isCorrect = opt === q.answer;
-                        return (
-                          <button
-                            key={oIdx}
-                            type="button"
-                            onClick={() =>
-                              setSelectedAnswers((prev) => ({ ...prev, [qIdx]: opt }))
-                            }
-                            className={`text-left p-3 rounded-xl border text-xs sm:text-sm transition-colors ${
-                              chosen
-                                ? isCorrect
-                                  ? "bg-emerald-500/15 border-emerald-500 text-emerald-600 dark:text-emerald-300"
-                                  : isSelected
-                                  ? "bg-rose-500/15 border-rose-500 text-rose-600 dark:text-rose-300"
-                                  : "border-border opacity-70"
-                                : "border-border hover:bg-accent"
-                            }`}
-                          >
-                            {opt}
-                          </button>
-                        );
-                      })}
-                    </div>
-                    {chosen && q.explanation && (
-                      <p className="text-xs text-muted-foreground bg-card p-3 rounded-lg border border-border">
-                        {q.explanation}
-                      </p>
-                    )}
-                  </div>
-                );
-              })}
+            
+            <div className="glass p-6 rounded-2xl border-l-4 border-l-pink-500 hover:scale-[1.01] transition-transform">
+              <h2 className="text-xl font-bold mb-4 flex items-center gap-2 text-pink-400">
+                <IoListOutline /> Raw Transcription
+              </h2>
+              <div className="text-sm text-gray-500 h-48 overflow-y-auto pr-4 custom-scrollbar">
+                {result.transcription}
+              </div>
             </div>
-          )}
-
-          {/* Raw Transcript */}
-          <details className="glass p-5 rounded-2xl">
-            <summary className="cursor-pointer font-semibold text-sm">
-              View Full Extracted Transcript
-            </summary>
-            <p className="mt-3 text-xs text-muted-foreground leading-relaxed max-h-64 overflow-y-auto whitespace-pre-wrap">
-              {result.transcription}
-            </p>
-          </details>
-        </div>
-      )}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

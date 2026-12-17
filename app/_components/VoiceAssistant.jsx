@@ -22,6 +22,7 @@ const STARTER_PROMPTS = [
   "How do I download PDF notes?",
 ];
 
+/** Strip basic markdown symbols so Text-to-Speech sounds natural. */
 function cleanTextForSpeech(text = "") {
   return String(text)
     .replace(/```[\s\S]*?```/g, "code snippet omitted")
@@ -183,12 +184,10 @@ export default function VoiceAssistant() {
     };
 
     recognition.onerror = (event) => {
-      setVoiceError(
-        event.error === "not-allowed"
-          ? "Microphone permission denied. Please allow mic access."
-          : `Voice error: ${event.error}`
-      );
       setIsListening(false);
+      if (event.error !== "no-speech" && event.error !== "aborted") {
+        setVoiceError(`Mic error: ${event.error}`);
+      }
     };
 
     recognition.onend = () => {
@@ -203,66 +202,79 @@ export default function VoiceAssistant() {
     recognition.start();
   };
 
+  const clearChat = () => {
+    stopSpeaking();
+    setMessages([
+      {
+        role: "assistant",
+        content: "Chat cleared! Ask me anything or tap the mic to talk.",
+      },
+    ]);
+  };
+
   return (
-    <div className="fixed bottom-20 md:bottom-6 right-4 md:right-6 z-[110] flex flex-col items-end">
+    <div className="fixed bottom-24 right-4 md:bottom-6 md:right-6 z-[110]">
+      {/* Chat / Voice Drawer */}
       {isOpen && (
-        <div className="mb-3 w-[calc(100vw-2rem)] sm:w-96 h-[470px] max-h-[75vh] rounded-3xl border border-white/20 bg-[#0b0b1a]/95 backdrop-blur-2xl shadow-[0_20px_60px_rgba(0,0,0,0.75)] flex flex-col overflow-hidden">
+        <div className="mb-3 w-[calc(100vw-2rem)] sm:w-96 h-[70vh] max-h-[560px] flex flex-col rounded-3xl border border-white/20 bg-[#0d0d1f]/95 backdrop-blur-2xl shadow-[0_20px_60px_rgba(0,0,0,0.65)] overflow-hidden">
           {/* Header */}
-          <div className="px-4 py-3 border-b border-white/10 bg-gradient-to-r from-purple-600/25 via-indigo-600/20 to-pink-600/25 flex items-center justify-between">
+          <div className="flex items-center justify-between px-4 py-3 border-b border-white/10 bg-gradient-to-r from-purple-600/25 via-fuchsia-600/15 to-pink-600/25">
             <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-purple-500 to-pink-500 flex items-center justify-center text-white shadow">
-                <Bot className="w-4 h-4" />
+              <div className="w-9 h-9 rounded-2xl bg-gradient-to-br from-purple-500 to-pink-500 flex items-center justify-center shadow-lg">
+                <Bot className="w-5 h-5 text-white" />
               </div>
               <div>
-                <h3 className="text-sm font-bold text-white flex items-center gap-1">
-                  LearnCraft Voice AI <Sparkles className="w-3.5 h-3.5 text-pink-400" />
+                <h3 className="text-sm font-bold text-white leading-tight flex items-center gap-1.5">
+                  LearnCraft Voice AI
+                  <Sparkles className="w-3.5 h-3.5 text-pink-400" />
                 </h3>
-                <p className="text-[11px] text-gray-300">Ask anything by voice or text</p>
+                <p className="text-[11px] text-gray-300">
+                  {isListening
+                    ? "Listening..."
+                    : isSpeaking
+                    ? "Speaking..."
+                    : loading
+                    ? "Thinking..."
+                    : "Voice & Chat Ready"}
+                </p>
               </div>
             </div>
 
             <div className="flex items-center gap-1">
               {isSpeaking && (
                 <button
-                  type="button"
                   onClick={stopSpeaking}
                   title="Stop speaking"
-                  className="p-1.5 rounded-lg bg-pink-500/20 text-pink-300 hover:bg-pink-500/30"
+                  className="p-2 rounded-xl text-pink-400 hover:bg-white/10 transition-colors"
                 >
-                  <Square className="w-3.5 h-3.5" />
+                  <Square className="w-4 h-4 fill-current" />
                 </button>
               )}
               <button
-                type="button"
                 onClick={() => {
                   if (autoSpeak) stopSpeaking();
                   setAutoSpeak((v) => !v);
                 }}
                 title={autoSpeak ? "Mute auto-voice" : "Enable auto-voice"}
-                className="p-1.5 rounded-lg text-gray-300 hover:bg-white/10"
+                className="p-2 rounded-xl text-gray-300 hover:text-white hover:bg-white/10 transition-colors"
               >
-                {autoSpeak ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
+                {autoSpeak ? (
+                  <Volume2 className="w-4 h-4 text-purple-300" />
+                ) : (
+                  <VolumeX className="w-4 h-4 text-gray-500" />
+                )}
               </button>
               <button
-                type="button"
-                onClick={() =>
-                  setMessages([
-                    {
-                      role: "assistant",
-                      content: "Chat cleared! How can I help you learn today?",
-                    },
-                  ])
-                }
-                title="Clear chat"
-                className="p-1.5 rounded-lg text-gray-300 hover:bg-white/10"
+                onClick={clearChat}
+                title="Clear conversation"
+                className="p-2 rounded-xl text-gray-300 hover:text-white hover:bg-white/10 transition-colors"
               >
                 <Trash2 className="w-4 h-4" />
               </button>
               <button
-                type="button"
                 onClick={() => setIsOpen(false)}
-                title="Close"
-                className="p-1.5 rounded-lg text-gray-300 hover:bg-white/10"
+                title="Close assistant"
+                className="p-2 rounded-xl text-gray-300 hover:text-white hover:bg-white/10 transition-colors"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -270,7 +282,7 @@ export default function VoiceAssistant() {
           </div>
 
           {/* Messages */}
-          <div className="flex-1 overflow-y-auto p-4 space-y-3">
+          <div className="flex-1 overflow-y-auto p-4 space-y-3 custom-scrollbar">
             {messages.map((msg, idx) => {
               const isUser = msg.role === "user";
               return (
@@ -288,7 +300,6 @@ export default function VoiceAssistant() {
                     <p className="whitespace-pre-wrap break-words">{msg.content}</p>
                     {!isUser && (
                       <button
-                        type="button"
                         onClick={() => speakText(msg.content)}
                         className="mt-1.5 inline-flex items-center gap-1 text-[11px] text-purple-300 hover:text-pink-300 transition-colors"
                       >
@@ -305,7 +316,6 @@ export default function VoiceAssistant() {
                 {STARTER_PROMPTS.map((prompt) => (
                   <button
                     key={prompt}
-                    type="button"
                     onClick={() => sendMessage(prompt)}
                     className="text-xs px-3 py-1.5 rounded-full bg-white/5 hover:bg-purple-500/20 border border-white/10 text-gray-300 hover:text-white transition-colors"
                   >
@@ -356,14 +366,20 @@ export default function VoiceAssistant() {
                   : "bg-white/10 text-purple-300 hover:bg-purple-500/30 hover:text-white"
               }`}
             >
-              {isListening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+              {isListening ? (
+                <MicOff className="w-4 h-4" />
+              ) : (
+                <Mic className="w-4 h-4" />
+              )}
             </button>
 
             <input
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder={isListening ? "Listening..." : "Ask anything or tap mic..."}
+              placeholder={
+                isListening ? "Listening..." : "Ask anything or tap mic..."
+              }
               className="flex-1 min-w-0 bg-white/5 border border-white/10 rounded-2xl px-3.5 py-2 text-sm text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-purple-500"
             />
 
@@ -381,7 +397,6 @@ export default function VoiceAssistant() {
 
       {/* Floating Toggle Button */}
       <button
-        type="button"
         onClick={() => setIsOpen((v) => !v)}
         aria-label="Toggle LearnCraft Voice Assistant"
         className="ml-auto flex items-center gap-2 px-4 py-3.5 rounded-full bg-gradient-to-r from-purple-600 via-fuchsia-600 to-pink-600 text-white font-semibold shadow-[0_10px_30px_rgba(168,85,247,0.55)] hover:scale-105 active:scale-95 transition-all border border-white/20"
