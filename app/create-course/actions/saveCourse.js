@@ -75,12 +75,18 @@ export async function createCourseRecord(courseLayout, userCourseInput, userInfo
     return { ok: true, course: newCourse };
   } catch (err) {
     console.error("createCourseRecord error:", err?.message);
+    if (err?.status === 401) {
+      return { ok: false, error: "Please sign in to save your course." };
+    }
+    if (err?.message?.includes("DATABASE_URL")) {
+      return {
+        ok: false,
+        error: "Database is not configured on the server (DATABASE_URL missing).",
+      };
+    }
     return {
       ok: false,
-      error:
-        err?.status === 401
-          ? "Please sign in to save your course."
-          : "Failed to save the course to the database.",
+      error: `Failed to save the course to the database: ${err?.message || "Unknown error"}`,
     };
   }
 }

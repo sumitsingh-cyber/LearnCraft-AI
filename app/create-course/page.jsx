@@ -92,7 +92,7 @@ function CreateCoursePage() {
 
     } catch (err) {
       console.error("Error generating course:", err)
-      setError("Error generating course. Please try again, or check the console for details.")
+      setError(err?.message || "Error generating course. Please try again, or check the console for details.")
     } finally {
       setLoading(false)
     }

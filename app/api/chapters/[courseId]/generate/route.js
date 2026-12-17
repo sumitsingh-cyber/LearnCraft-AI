@@ -143,7 +143,10 @@ export async function POST(req, { params }) {
           userName: course.userName || user.fullName || "Learner",
           chapterIndex: i,
         })
-        .returning();
+        .returning({
+          id: Chapters.id,
+          courseId: Chapters.courseId,
+        });
 
       generatedRecords.push(inserted);
     }
@@ -157,7 +160,7 @@ export async function POST(req, { params }) {
 
     await db
       .update(CourseList)
-      .set({ publish: true, updatedAt: new Date() })
+      .set({ publish: true })
       .where(eq(CourseList.courseId, courseId));
 
     return apiSuccess({

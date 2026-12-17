@@ -38,7 +38,14 @@ export async function insertCourse(values) {
       "https://images.unsplash.com/photo-1529070538774-1843cb3265df?auto=format&fit=crop&w=1200&q=80";
   }
 
-  const [course] = await getDb().insert(CourseList).values(values).returning();
+  const [course] = await getDb()
+    .insert(CourseList)
+    .values(values)
+    .returning({
+      id: CourseList.id,
+      courseId: CourseList.courseId,
+      name: CourseList.name,
+    });
   return course;
 }
 
@@ -47,6 +54,9 @@ export async function insertChapter(courseId, chapterData) {
   const [chapter] = await getDb()
     .insert(Chapters)
     .values({ courseId, ...chapterData })
-    .returning();
+    .returning({
+      id: Chapters.id,
+      courseId: Chapters.courseId,
+    });
   return chapter;
 }

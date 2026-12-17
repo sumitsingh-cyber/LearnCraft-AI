@@ -65,7 +65,6 @@ export async function PUT(req, { params }) {
     const { courseOutput } = validation.data;
     const updatedFields = {
       courseOutput: JSON.stringify(courseOutput),
-      updatedAt: new Date(),
     };
 
     if (courseOutput.courseTitle) {
@@ -82,7 +81,11 @@ export async function PUT(req, { params }) {
       .update(CourseList)
       .set(updatedFields)
       .where(eq(CourseList.courseId, courseId))
-      .returning();
+      .returning({
+        id: CourseList.id,
+        courseId: CourseList.courseId,
+        name: CourseList.name,
+      });
 
     return apiSuccess({ message: "Course updated successfully", updated });
   } catch (err) {
