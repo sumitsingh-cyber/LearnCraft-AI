@@ -7,6 +7,8 @@ import { checkRateLimit } from "../../../../lib/rate-limit";
 import { validateYouTubeUrl } from "../../../../lib/validation";
 import { apiError, apiSuccess } from "../../../../lib/api-response";
 
+export const maxDuration = 60;
+
 function formatTimestamp(seconds) {
   const s = Math.max(0, Math.floor(Number(seconds) || 0));
   const mins = Math.floor(s / 60);

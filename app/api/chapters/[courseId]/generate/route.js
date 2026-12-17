@@ -9,6 +9,8 @@ import { validateCourseId } from "../../../../../lib/validation";
 import { apiError, apiSuccess } from "../../../../../lib/api-response";
 import { and, eq } from "drizzle-orm";
 
+export const maxDuration = 60;
+
 export async function POST(req, { params }) {
   try {
     const { courseId } = await params;

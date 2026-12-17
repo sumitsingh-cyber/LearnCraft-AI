@@ -9,7 +9,6 @@ import SelectOptions from "./_components/SelectOptions"
 import UserInputContext from "../_context/UserInputContext"
 import LoadingDialog from "./_components/LoadingDialog"
 import { useUser } from "@clerk/nextjs"
-import { createCourseRecord, generateCourseLayoutAction } from "./actions/saveCourse"
 import { useRouter } from "next/navigation"
 import { IoEllipsisVerticalOutline } from "react-icons/io5"
 function CreateCoursePage() {
@@ -45,54 +44,32 @@ function CreateCoursePage() {
   // Generate course & save
   const GenerateCourseLayout = async () => {
     if (!user) return
-    setLoading(true)
-    setError(null) // Reset error
-
-    // ... (existing code)
-
-    const userInfo = {
-      emailAddress: user.primaryEmailAddress?.emailAddress || "anonymous",
-      userName: user.fullName || "Anonymous",
-      userProfileImage: user.imageUrl || "",
+    if (typeof document !== "undefined" && document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur()
     }
-
-    const BASIC_PROMPT =
-      "Generate a Course Tutorial. Output ONLY valid JSON with this structure: { \"courseTitle\": \"string\", \"chapters\": [{ \"chapterName\": \"string\", \"about\": \"string\", \"duration\": \"string\" }] }. Details:"
-    const USER_INPUT_PROMPT = `Category:${userCourseInput?.category}, Topic:${userCourseInput?.topic}, Level:${userCourseInput?.Level}, Duration:${userCourseInput?.Duration}, NoOfChapters:${userCourseInput?.noOfChapters}`
-    const FINAL_PROMPT = BASIC_PROMPT + USER_INPUT_PROMPT
+    setLoading(true)
+    setError(null)
 
     try {
-      const generation = await generateCourseLayoutAction(FINAL_PROMPT)
-      if (!generation?.ok || !generation.content) {
-        throw new Error(generation?.error || "No content generated")
-      }
-      const generatedText = generation.content
+      const res = await fetch("/api/course/create", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(userCourseInput),
+      })
 
-      let courseLayout
-      try {
-        const cleanText = generatedText.replace(/^```(?:json)?\s*|\s*```$/gi, "").trim()
-        courseLayout = JSON.parse(cleanText)
-      } catch (parseError) {
-        console.error("Failed to parse JSON:", parseError)
-        throw new Error("Invalid AI response format")
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        throw new Error(data.error || `Failed to create course (${res.status})`)
       }
 
-      const saveResult = await createCourseRecord(courseLayout, userCourseInput, userInfo)
-      if (!saveResult?.ok) {
-        throw new Error(saveResult?.error || "Failed to save course")
-      }
-
-      if (saveResult.course?.courseId) {
-        router.replace(`/create-course/${saveResult.course.courseId}`)
+      if (data.course?.courseId) {
+        router.replace(`/create-course/${data.course.courseId}`)
       } else {
-        console.error("Course ID missing from DB insert:", saveResult)
+        throw new Error("Course ID missing from database response.")
       }
-
-      // ... (existing code)
-
     } catch (err) {
       console.error("Error generating course:", err)
-      setError(err?.message || "Error generating course. Please try again, or check the console for details.")
+      setError(err?.message || "Error generating course. Please try again.")
     } finally {
       setLoading(false)
     }

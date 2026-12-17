@@ -53,6 +53,9 @@ export default function CourseLayout({ params }) {
 
   // Generate chapters (example, can connect AI API)
   const generateChapters = async () => {
+    if (typeof document !== "undefined" && document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
     setLoading(true);
     try {
       const res = await fetch(`/api/chapters/${courseId}/generate`, { method: "POST" });
