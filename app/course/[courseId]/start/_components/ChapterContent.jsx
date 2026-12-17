@@ -50,8 +50,9 @@ function ChapterContent({ chapter }) {
         chapter?.duration ? `Duration: ${chapter.duration}` : "",
       ]
         .filter(Boolean)
-        .join("  •  "),
+        .join("  |  "),
       sections,
+      rawText: sections.length === 0 ? [chapter?.about, chapter?.summary].filter(Boolean).join("\n\n") : "",
       filename: `${chapterTitle}-notes.pdf`,
     });
   };

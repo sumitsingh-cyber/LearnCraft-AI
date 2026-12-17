@@ -144,7 +144,7 @@ export default function VoiceAssistant() {
     [input, loading, messages, pathname, autoSpeak, speakText]
   );
 
-  const toggleListening = () => {
+  const toggleListening = async () => {
     if (!speechSupported) {
       setVoiceError("Voice input is not supported in this browser. Try Chrome or Edge.");
       return;
@@ -158,6 +158,18 @@ export default function VoiceAssistant() {
 
     stopSpeaking();
     setVoiceError("");
+
+    if (navigator.mediaDevices?.getUserMedia) {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        stream.getTracks().forEach((t) => t.stop());
+      } catch {
+        setVoiceError(
+          "Microphone permission is blocked. Click the lock/tune icon in your browser address bar and allow Microphone."
+        );
+        return;
+      }
+    }
 
     const SpeechRecognition =
       window.SpeechRecognition || window.webkitSpeechRecognition;
