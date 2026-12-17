@@ -3,10 +3,11 @@
 import React from "react";
 import YouTube from "react-youtube";
 import ReactMarkdown from "react-markdown";
-import { CheckCircle2, ChevronLeft, ChevronRight, Clock, RotateCcw } from "lucide-react";
+import { CheckCircle2, ChevronLeft, ChevronRight, Clock, Download, RotateCcw } from "lucide-react";
 import QuizCard from "./QuizCard";
 import StudyAndTutorPanel from "./StudyAndTutorPanel";
 import { Button } from "../../../../../components/button";
+import { downloadNotesAsPdf } from "../../../../../lib/pdfNotes";
 
 export default function ChapterContent({
   chapter,
@@ -41,6 +42,22 @@ export default function ChapterContent({
     chapter?.chapterName || chapter?.ChapterName || chapter?.chapterTitle || `Chapter ${chapterIndex + 1}`;
   const sections = chapter?.fields || chapter?.details || chapter?.chapters || [];
 
+  const handleDownloadPdf = () => {
+    const pdfSections = (Array.isArray(sections) ? sections : []).map((s, idx) => ({
+      title: s?.fieldName || s?.chapterTitle || s?.name || `Section ${idx + 1}`,
+      description: s?.description || "",
+      codeExample: s?.codeExample || "",
+    }));
+    downloadNotesAsPdf({
+      title: chapterTitle,
+      subtitle: [chapter?.about, chapter?.duration ? `Duration: ${chapter.duration}` : ""]
+        .filter(Boolean)
+        .join("  •  "),
+      sections: pdfSections,
+      filename: `${chapterTitle}-notes.pdf`,
+    });
+  };
+
   return (
     <div className="space-y-8 max-w-4xl mx-auto w-full pb-12">
       {/* Header */}
@@ -51,6 +68,15 @@ export default function ChapterContent({
           </span>
 
           <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleDownloadPdf}
+              className="border-purple-500/40 hover:bg-purple-500/10"
+            >
+              <Download className="w-3.5 h-3.5 mr-1.5" />
+              Download Notes PDF
+            </Button>
             {isOwner && onRegenerateChapter && (
               <Button
                 variant="outline"

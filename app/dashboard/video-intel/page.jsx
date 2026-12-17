@@ -2,10 +2,11 @@
 
 import React, { useState } from "react";
 import ReactMarkdown from "react-markdown";
-import { Clock, FileText, Loader2, Sparkles, Tag, Video } from "lucide-react";
+import { Clock, Download, FileText, Loader2, Sparkles, Tag, Video } from "lucide-react";
 import { Button } from "../../../components/button";
 import { Input } from "../../../components/input";
 import { useToast } from "../../../components/Toast";
+import { downloadNotesAsPdf } from "../../../lib/pdfNotes";
 
 export default function VideoIntelligence() {
   const { toast } = useToast();
@@ -157,10 +158,28 @@ export default function VideoIntelligence() {
           {/* Study Notes */}
           {result.studyMaterial && (
             <div className="glass p-6 rounded-2xl">
-              <h3 className="font-bold text-lg mb-4 flex items-center gap-2">
-                <FileText className="w-4 h-4 text-indigo-500" />
-                Structured Study Notes
-              </h3>
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+                <h3 className="font-bold text-lg flex items-center gap-2">
+                  <FileText className="w-4 h-4 text-purple-400" />
+                  Structured Study Notes
+                </h3>
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() =>
+                    downloadNotesAsPdf({
+                      title: result.metadata?.title || "Video Intelligence Notes",
+                      subtitle: `Source: ${videoUrl}`,
+                      rawText: [result.summary, result.studyMaterial].filter(Boolean).join("\n\n"),
+                      filename: "video-intel-notes.pdf",
+                    })
+                  }
+                  className="bg-gradient-to-r from-purple-600 to-pink-600 text-white"
+                >
+                  <Download className="w-4 h-4 mr-1.5" />
+                  Download Notes PDF
+                </Button>
+              </div>
               <div className="prose prose-sm dark:prose-invert max-w-none leading-relaxed">
                 <ReactMarkdown>{result.studyMaterial}</ReactMarkdown>
               </div>
