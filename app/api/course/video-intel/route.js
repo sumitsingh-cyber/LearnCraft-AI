@@ -1,3 +1,4 @@
+import axios from "axios";
 import { YoutubeTranscript } from "youtube-transcript";
 import { callGroqWithRetry, safeParseJson } from "../../../../lib/groq";
 import { getVideoMetadata } from "../../../../configs/service";
@@ -11,6 +12,54 @@ function formatTimestamp(seconds) {
   const mins = Math.floor(s / 60);
   const secs = s % 60;
   return `${mins}:${secs.toString().padStart(2, "0")}`;
+}
+
+function decodeHtmlEntities(str = "") {
+  return String(str)
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'");
+}
+
+async function fetchTranscriptViaInnertube(videoId) {
+  const resp = await axios.post(
+    "https://www.youtube.com/youtubei/v1/player?prettyPrint=false",
+    {
+      videoId,
+      context: {
+        client: {
+          clientName: "ANDROID",
+          clientVersion: "19.09.37",
+          androidSdkVersion: 30,
+        },
+      },
+    },
+    {
+      headers: { "Content-Type": "application/json" },
+      timeout: 10_000,
+    }
+  );
+
+  const tracks = resp.data?.captions?.playerCaptionsTracklistRenderer?.captionTracks;
+  if (!Array.isArray(tracks) || tracks.length === 0) return [];
+
+  const track = tracks.find((t) => t.languageCode?.startsWith("en")) || tracks[0];
+  if (!track?.baseUrl) return [];
+
+  const xmlRes = await axios.get(`${track.baseUrl}&fmt=json3`, { timeout: 10_000 }).catch(() => null);
+  const events = xmlRes?.data?.events;
+  if (Array.isArray(events)) {
+    return events
+      .filter((ev) => Array.isArray(ev.segs))
+      .map((ev) => ({
+        text: decodeHtmlEntities(ev.segs.map((s) => s.utf8 || "").join("")).trim(),
+        offset: Number(ev.tStartMs) || 0,
+      }))
+      .filter((item) => item.text);
+  }
+  return [];
 }
 
 export async function POST(req) {
@@ -33,20 +82,27 @@ export async function POST(req) {
 
     const metadata = await getVideoMetadata(videoId);
 
-    // Fetch real transcript — never fabricate transcripts if unavailable
+    // Fetch real transcript — try youtube-transcript first, then Innertube caption track fallback
     let transcriptItems = [];
     try {
       transcriptItems = await YoutubeTranscript.fetchTranscript(videoId);
-    } catch (err) {
-      console.warn("Transcription fetch unavailable:", err?.message);
+    } catch {
+      transcriptItems = [];
+    }
+
+    if (!Array.isArray(transcriptItems) || transcriptItems.length === 0) {
+      try {
+        transcriptItems = await fetchTranscriptViaInnertube(videoId);
+      } catch {
+        transcriptItems = [];
+      }
+    }
+
+    if (!Array.isArray(transcriptItems) || transcriptItems.length === 0) {
       return apiError(
         "Captions/transcripts are unavailable for this YouTube video. Video Intelligence only analyzes videos with accessible captions to avoid fabricating content.",
         422
       );
-    }
-
-    if (!Array.isArray(transcriptItems) || transcriptItems.length === 0) {
-      return apiError("No transcript segments were returned for this video.", 422);
     }
 
     const transcriptText = transcriptItems.map((t) => t.text).join(" ");

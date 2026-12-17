@@ -5,21 +5,29 @@ import { requireAuthenticatedUser } from "../../../lib/auth";
 import { sanitizeString } from "../../../lib/validation";
 import { apiError, apiSuccess } from "../../../lib/api-response";
 
+const DEFAULT_PREFERENCES = {
+  learningGoal: "",
+  preferredLevel: "Beginner",
+  dailyGoalMinutes: 30,
+  currentStreak: 0,
+};
+
 export async function GET() {
   try {
     const user = await requireAuthenticatedUser();
-    const rows = await db
-      .select()
-      .from(UserPreferences)
-      .where(eq(UserPreferences.userId, user.userId));
+    let rows = [];
+    try {
+      rows = await db
+        .select()
+        .from(UserPreferences)
+        .where(eq(UserPreferences.userId, user.userId));
+    } catch (dbErr) {
+      console.warn("Preferences GET fallback:", dbErr?.message);
+      return apiSuccess({ preferences: DEFAULT_PREFERENCES });
+    }
 
     return apiSuccess({
-      preferences: rows[0] || {
-        learningGoal: "",
-        preferredLevel: "Beginner",
-        dailyGoalMinutes: 30,
-        currentStreak: 0,
-      },
+      preferences: rows[0] || DEFAULT_PREFERENCES,
     });
   } catch (err) {
     if (err?.status === 401) return apiError("Authentication required", 401);

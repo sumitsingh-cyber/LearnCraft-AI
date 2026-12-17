@@ -22,7 +22,22 @@ export async function GET(req) {
     }
 
     const courses = await db
-      .select()
+      .select({
+        id: CourseList.id,
+        courseId: CourseList.courseId,
+        name: CourseList.name,
+        category: CourseList.category,
+        level: CourseList.level,
+        includeVideo: CourseList.includeVideo,
+        courseOutput: CourseList.courseOutput,
+        createdBy: CourseList.createdBy,
+        userName: CourseList.userName,
+        userProfileImage: CourseList.userProfileImage,
+        courseBanner: CourseList.courseBanner,
+        publish: CourseList.publish,
+        Duration: CourseList.Duration,
+        noOfChapters: CourseList.noOfChapters,
+      })
       .from(CourseList)
       .where(or(...conditions))
       .orderBy(desc(CourseList.id));
@@ -34,7 +49,7 @@ export async function GET(req) {
         .from(UserProgress)
         .where(eq(UserProgress.userId, user.userId));
     } catch {
-      // Progress table may not exist before migration
+      progressRows = [];
     }
 
     const completedByCourse = new Map();
@@ -48,7 +63,11 @@ export async function GET(req) {
 
     const enriched = courses
       .filter((c) => {
-        if (search && !c.name.toLowerCase().includes(search) && !c.category.toLowerCase().includes(search)) {
+        if (
+          search &&
+          !c.name.toLowerCase().includes(search) &&
+          !c.category.toLowerCase().includes(search)
+        ) {
           return false;
         }
         if (category && category !== "All" && c.category.toLowerCase() !== category.toLowerCase()) {
@@ -85,7 +104,11 @@ export async function GET(req) {
     if (error?.status === 401) {
       return apiError("Authentication required", 401);
     }
-    console.error("API Error fetching user courses:", error?.message);
+    const msg = error?.message || "Failed to fetch courses";
+    console.error("API Error fetching user courses:", msg);
+    if (msg.includes("DATABASE_URL")) {
+      return apiError("Database is not configured on the server (DATABASE_URL missing)", 503);
+    }
     return apiError("Failed to fetch courses", 500);
   }
 }

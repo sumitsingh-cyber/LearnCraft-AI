@@ -40,10 +40,18 @@ export async function GET(req) {
     }
     if (user.userId) userConditions.push(eq(CourseList.createdBy, user.userId));
 
-    const userCourses = await db
-      .select()
-      .from(CourseList)
-      .where(or(...userConditions));
+    let userCourses = [];
+    try {
+      userCourses = await db
+        .select({ id: CourseList.id })
+        .from(CourseList)
+        .where(or(...userConditions));
+    } catch (dbErr) {
+      if (dbErr?.message?.includes("DATABASE_URL")) {
+        return apiError("Database is not configured on the server (DATABASE_URL missing)", 503);
+      }
+      userCourses = [];
+    }
 
     let prefs = null;
     try {
@@ -67,15 +75,12 @@ export async function GET(req) {
       quizRows = [];
     }
 
-    // Build 7-day activity series
     const days = [];
-    const countsByDay = new Map();
     for (let i = 6; i >= 0; i--) {
       const d = new Date();
       d.setDate(d.getDate() - i);
       const iso = getIsoDate(d);
       const label = d.toLocaleDateString("en-US", { weekday: "short" });
-      countsByDay.set(iso, 0);
       days.push({ date: iso, label, lessons: 0, quizzes: 0 });
     }
 
@@ -180,7 +185,6 @@ export async function POST(req) {
       });
     }
 
-    // Update streak in UserPreferences
     const today = getIsoDate();
     const yesterdayDate = new Date();
     yesterdayDate.setDate(yesterdayDate.getDate() - 1);
